@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    py3compile -p wispcam /usr/share/wispcam 2>/dev/null || true
+    udevadm control --reload-rules 2>/dev/null || true
+    # Make the webcam now, so it works without a reboot.
+    /usr/libexec/wispcam/setup-webcam ||
+        echo "wispcam: the webcam will be set up at the next boot, or open WispCam and choose Set Up Webcam." >&2
+    # Apply 70-wispcam.rules to a webcam that already existed.
+    udevadm trigger --subsystem-match=video4linux --attr-match=name=WispCam --action=change 2>/dev/null || true
+    udevadm settle --timeout=5 2>/dev/null || true
+    if grep -lsE '^[[:space:]]*options[[:space:]]+v4l2loopback' /etc/modprobe.d/*.conf | grep -vq '/wispcam.conf$'; then
+        echo "wispcam: note: /etc/modprobe.d has other v4l2loopback options; if the WispCam webcam is missing after a reboot, choose Set Up Webcam in the WispCam window." >&2
+    fi
+    echo "wispcam: installed. Open WispCam from your applications to pair your phone."
+fi
+exit 0

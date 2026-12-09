@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WispCam">
+<meta name="theme-color" content="#000000">
+<title>WispCam</title>
+<style>
+  :root {
+    --bg: #000;
+    --panel: rgba(24, 24, 27, 0.82);
+    --line: rgba(255, 255, 255, 0.14);
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --live: #22c55e;
+    --wait: #f59e0b;
+    --bad: #ef4444;
+    --accent: #3b82f6;
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  #preview {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; background: #000;
+  }
+  #preview.mirrored { transform: scaleX(-1); }
+
+  /* status, top left */
+  #status {
+    position: fixed; top: calc(12px + var(--safe-t)); left: calc(12px + var(--safe-l));
+    display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
+    padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--panel);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    font-weight: 600; font-size: 14px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--live); box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+  .dot.wait { background: var(--wait); }
+  .dot.bad { background: var(--bad); }
+  #stats {
+    align-self: flex-start; padding: 3px 10px; border-radius: 8px; background: var(--panel);
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted);
+  }
+  #stats:empty { display: none; }
+
+  /* bottom controls */
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 10px calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+    background: linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0));
+  }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%; max-width: 640px; }
+  .ctl {
+    height: 44px; min-width: 44px; padding: 0 12px; border-radius: 12px;
+    font-size: 16px; /* under 16px, iOS Safari zooms in when a dropdown opens */
+    border: 1px solid var(--line); background: var(--panel);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer;
+  }
+  .ctl svg { width: 20px; height: 20px; flex: none; }
+  .ctl.on { background: #fde68a; color: #111; border-color: #fde68a; }
+  select.ctl {
+    appearance: none; -webkit-appearance: none; padding-right: 30px; max-width: 46vw;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23a1a1aa'%3E%3Cpath d='M5.5 7.5 10 12l4.5-4.5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center; background-size: 18px;
+    text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  }
+  .ctl.stop { color: #fecaca; border-color: rgba(239, 68, 68, 0.45); }
+  #zoomRow { gap: 10px; }
+  #zoomRow label { font-size: 13px; color: var(--muted); min-width: 40px; text-align: right; }
+  #zoom { flex: 1; max-width: 360px; accent-color: #fff; }
+  [hidden] { display: none !important; }
+
+  /* start screen */
+  #intro {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; padding: calc(24px + var(--safe-t)) 24px calc(24px + var(--safe-b)); text-align: center;
+    background: radial-gradient(ellipse at 50% 35%, #1c1c22 0%, #000 70%); overflow-y: auto;
+  }
+  #intro h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  #intro p { margin: 0; color: var(--muted); max-width: 34ch; }
+  .logo { width: 72px; height: 72px; color: #fff; }
+  #startBtn {
+    height: 56px; padding: 0 36px; border: 0; border-radius: 16px; font-size: 18px; font-weight: 650;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  #startBtn:disabled { opacity: 0.6; }
+  #intro .err { color: #fecaca; max-width: 36ch; }
+  #intro .err:empty { display: none; }
+  .linkish { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 6px; font-size: 14px; }
+  #help {
+    max-width: 420px; text-align: left; background: #111114; border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px; font-size: 14px; color: #d4d4d8;
+  }
+  #help h2 { font-size: 15px; margin: 0 0 6px; color: var(--text); }
+  #help ol { margin: 0 0 12px; padding-left: 20px; }
+  #help li { margin: 3px 0; }
+  #help a { color: #93c5fd; }
+
+  /* dim overlay */
+  #dim {
+    position: fixed; inset: 0; background: #000; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: calc(40px + var(--safe-b)); color: #3f3f46; font-size: 14px;
+  }
+  #dim .pill { background: transparent; color: #52525b; }
+</style>
+</head>
+<body>
+<video id="preview" playsinline autoplay muted></video>
+
+<div id="status" hidden>
+  <div class="pill"><span class="dot" id="dot"></span><span id="statusText">Starting</span></div>
+  <div id="stats"></div>
+</div>
+
+<div id="controls" hidden>
+  <div class="row" id="zoomRow" hidden>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#a1a1aa" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>
+    <input type="range" id="zoom" min="1" max="5" step="0.1" value="1">
+    <label id="zoomVal">1.0×</label>
+  </div>
+  <div class="row">
+    <select class="ctl" id="camera" aria-label="Camera"></select>
+    <select class="ctl" id="quality" aria-label="Quality">
+      <option value="720">720p</option>
+      <option value="1080">1080p</option>
+    </select>
+    <button class="ctl" id="torch" aria-label="Flashlight" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z"/><path d="M12 14v2"/></svg>
+    </button>
+    <button class="ctl" id="dimBtn" aria-label="Dim screen" title="Dim screen (camera keeps running)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <button class="ctl stop" id="stopBtn">Stop</button>
+  </div>
+</div>
+
+<div id="intro">
+  <svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg>
+  <h1>WispCam</h1>
+  <p id="introText">Sends this phone's camera to your computer, where it shows up as a webcam called “WispCam”.</p>
+  <button id="startBtn">Start camera</button>
+  <p class="err" id="introErr"></p>
+  <button class="linkish" id="helpBtn">Stop the certificate warning</button>
+  <div id="help" hidden>
+    <h2>iPhone / iPad</h2>
+    <ol>
+      <li><a href="/WispCam.crt">Download the WispCam certificate</a>, tap <b>Allow</b>.</li>
+      <li>Settings › <b>Profile Downloaded</b> › Install.</li>
+      <li>Settings › General › About › <b>Certificate Trust Settings</b> › turn on “WispCam on …”.</li>
+    </ol>
+    <h2>Android</h2>
+    <ol>
+      <li><a href="/WispCam.crt">Download the WispCam certificate</a>.</li>
+      <li>Settings › Security &amp; privacy › More › Encryption &amp; credentials › <b>Install a certificate</b> › CA certificate › pick WispCam.crt.</li>
+    </ol>
+    <p style="margin:0;color:var(--muted)">The certificate only works for addresses on your home network, so it can't be used to impersonate real websites. After this you can also add the page to your home screen, so it opens like an app.</p>
+  </div>
+</div>
+
+<div id="dim" hidden><span class="pill">Camera is on · tap to wake</span></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const preview = $("preview");
+
+// The link key arrives in the QR code link (#k=...). It never leaves the page except to the computer.
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get("k")) localStorage.setItem("wispcam.key", hash.get("k"));
+const key = hash.get("k") || localStorage.getItem("wispcam.key") || "";
+
+const QUALITY = {
+  "720": { w: 1280, h: 720, kbps: 4000 },
+  "1080": { w: 1920, h: 1080, kbps: 8000 },
+};
+const prefs = {
+  camera: localStorage.getItem("wispcam.camera") || "back",
+  quality: localStorage.getItem("wispcam.quality") || "1080",
+};
+
+let stream = null;     // current camera stream
+let pc = null;         // current WebRTC connection
+let sender = null;
+let running = false;
+let retryTimer = null;
+let statsTimer = null;
+let wakeLock = null;
+let lastStats = null;
+let starting = false;
+
+// ---- status ---------------------------------------------------------------
+
+function setStatus(text, kind) {
+  $("statusText").textContent = text;
+  $("dot").className = "dot" + (kind ? " " + kind : "");
+}
+
+function showIntro(err) {
+  $("intro").hidden = false;
+  $("status").hidden = true;
+  $("controls").hidden = true;
+  $("introErr").textContent = err || "";
+  $("startBtn").disabled = false;
+  $("startBtn").textContent = err ? "Try again" : "Start camera";
+}
+
+// ---- camera ---------------------------------------------------------------
+
+function cameraConstraints() {
+  const q = QUALITY[prefs.quality] || QUALITY["1080"];
+  const video = {
+    width: { ideal: q.w },
+    height: { ideal: q.h },
+    frameRate: { ideal: 30, max: 30 },
+  };
+  if (prefs.camera === "back") video.facingMode = { ideal: "environment" };
+  else if (prefs.camera === "front") video.facingMode = { ideal: "user" };
+  else video.deviceId = { exact: prefs.camera };
+  return { audio: false, video };
+}
+
+async function openCamera() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(cameraConstraints());
+  } catch (e) {
+    if (e.name === "OverconstrainedError" && prefs.camera !== "back") {
+      prefs.camera = "back"; // the saved camera is gone; fall back
+      stream = await navigator.mediaDevices.getUserMedia(cameraConstraints());
+    } else {
+      throw e;
+    }
+  }
+  const track = stream.getVideoTracks()[0];
+  preview.srcObject = stream;
+  const facing = track.getSettings().facingMode;
+  preview.classList.toggle("mirrored", facing === "user");
+  track.addEventListener("ended", onTrackEnded);
+  track.addEventListener("mute", () => running && setStatus("Paused: keep this page in front", "wait"));
+  track.addEventListener("unmute", () => running && pc && pc.connectionState === "connected" && setStatus("Live", "live"));
+  setupCameraExtras(track);
+  await listCameras(track);
+  return track;
+}
+
+async function listCameras(track) {
+  const sel = $("camera");
+  const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+  const currentId = track.getSettings().deviceId;
+  sel.innerHTML = "";
+  const named = devices.filter((d) => d.label);
+  if (named.length > 2) {
+    // Each lens gets its own entry (e.g. Back Ultra Wide Camera on iPhone).
+    for (const d of named) {
+      const o = new Option(d.label.replace(/ ?camera$/i, "").replace(/^camera2? \d+, facing /i, "") || "Camera", d.deviceId);
+      sel.add(o);
+    }
+    if (currentId) sel.value = currentId;
+  } else {
+    sel.add(new Option("Back", "back"));
+    sel.add(new Option("Front", "front"));
+    sel.value = track.getSettings().facingMode === "user" ? "front" : "back";
+  }
+}
+
+function setupCameraExtras(track) {
+  const caps = track.getCapabilities ? track.getCapabilities() : {};
+  const zoomRow = $("zoomRow"), zoom = $("zoom");
+  if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+    zoom.min = caps.zoom.min; zoom.max = Math.min(caps.zoom.max, 10); zoom.step = caps.zoom.step || 0.1;
+    zoom.value = track.getSettings().zoom || caps.zoom.min;
+    $("zoomVal").textContent = Number(zoom.value).toFixed(1) + "×";
+    zoomRow.hidden = false;
+  } else {
+    zoomRow.hidden = true;
+  }
+  const torch = $("torch");
+  torch.hidden = !caps.torch;
+  torch.classList.remove("on");
+}
+
+$("zoom").addEventListener("input", (e) => {
+  const v = Number(e.target.value);
+  $("zoomVal").textContent = v.toFixed(1) + "×";
+  const track = stream && stream.getVideoTracks()[0];
+  if (track) track.applyConstraints({ advanced: [{ zoom: v }] }).catch(() => {});
+});
+
+$("torch").addEventListener("click", async () => {
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track) return;
+  const on = !$("torch").classList.contains("on");
+  try {
+    await track.applyConstraints({ advanced: [{ torch: on }] });
+    $("torch").classList.toggle("on", on);
+  } catch (e) {}
+});
+
+async function switchCamera() {
+  if (!running) return;
+  try {
+    const track = await openCamera();
+    if (sender) {
+      await sender.replaceTrack(track);
+      await applyBitrate();
+    }
+  } catch (e) {
+    setStatus("Camera error: " + (e.message || e.name), "bad");
+  }
+}
+
+$("camera").addEventListener("change", (e) => {
+  prefs.camera = e.target.value;
+  localStorage.setItem("wispcam.camera", prefs.camera);
+  switchCamera();
+});
+
+$("quality").addEventListener("change", (e) => {
+  prefs.quality = e.target.value;
+  localStorage.setItem("wispcam.quality", prefs.quality);
+  switchCamera();
+});
+
+function onTrackEnded() {
+  // iOS ends the camera when another app takes it; get it back when we're visible.
+  if (!running) return;
+  setStatus("Camera stopped, restarting", "wait");
+  if (document.visibilityState === "visible") setTimeout(switchCamera, 500);
+}
+
+// ---- connection -----------------------------------------------------------
+
+function preferH264(transceiver) {
+  if (!transceiver.setCodecPreferences || !window.RTCRtpSender || !RTCRtpSender.getCapabilities) return;
+  const caps = RTCRtpSender.getCapabilities("video");
+  if (!caps) return;
+  const rank = (c) => {
+    const m = c.mimeType.toLowerCase();
+    if (m === "video/h264") return (c.sdpFmtpLine || "").includes("profile-level-id=640c") ? 0 : 1;
+    if (m === "video/vp8") return 2;
+    if (m === "video/rtx" || m === "video/red" || m === "video/ulpfec") return 3;
+    return 4;
+  };
+  const sorted = caps.codecs.filter((c) => rank(c) < 4).sort((a, b) => rank(a) - rank(b));
+  try { transceiver.setCodecPreferences(sorted); } catch (e) {}
+}
+
+function iceGathered(conn, ms) {
+  if (conn.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    conn.addEventListener("icegatheringstatechange", () => {
+      if (conn.iceGatheringState === "complete") { clearTimeout(t); resolve(); }
+    });
+  });
+}
+
+async function applyBitrate() {
+  if (!sender) return;
+  const q = QUALITY[prefs.quality] || QUALITY["1080"];
+  try {
+    const p = sender.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = q.kbps * 1000;
+    p.encodings[0].maxFramerate = 30;
+    p.degradationPreference = "maintain-resolution";
+    await sender.setParameters(p);
+  } catch (e) {
+    try {
+      const p = sender.getParameters();
+      if (p.encodings && p.encodings.length) {
+        p.encodings[0].maxBitrate = q.kbps * 1000;
+        await sender.setParameters(p);
+      }
+    } catch (e2) {}
+  }
+}
+
+async function connect() {
+  clearTimeout(retryTimer);
+  if (!running) return;
+  if (pc) { pc.close(); pc = null; sender = null; }
+  setStatus("Connecting to computer", "wait");
+
+  const conn = new RTCPeerConnection({ iceServers: [] });
+  pc = conn;
+  const track = stream.getVideoTracks()[0];
+  const tr = conn.addTransceiver(track, { direction: "sendonly", streams: [stream] });
+  sender = tr.sender;
+  preferH264(tr);
+
+  conn.addEventListener("connectionstatechange", () => {
+    if (pc !== conn) return;
+    const s = conn.connectionState;
+    if (s === "connected") {
+      setStatus("Live", "live");
+      applyBitrate();
+    } else if (s === "failed" || s === "disconnected" || s === "closed") {
+      setStatus("Lost the computer, retrying", "bad");
+      scheduleRetry(2000);
+    }
+  });
+
+  try {
+    await conn.setLocalDescription(await conn.createOffer());
+    await iceGathered(conn, 2500);
+    const res = await fetch("/offer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sdp: conn.localDescription.sdp, type: conn.localDescription.type, token: key }),
+    });
+    if (res.status === 403) {
+      stop();
+      showIntro("This link is missing its key. Scan the QR code shown on the computer again.");
+      return;
+    }
+    if (!res.ok) throw new Error("computer said " + res.status);
+    const answer = await res.json();
+    if (pc !== conn) return;
+    await conn.setRemoteDescription(answer);
+    await applyBitrate();
+  } catch (e) {
+    if (pc !== conn) return;
+    setStatus("Can't reach the computer, retrying", "bad");
+    scheduleRetry(3000);
+  }
+}
+
+function scheduleRetry(ms) {
+  clearTimeout(retryTimer);
+  if (running) retryTimer = setTimeout(connect, ms);
+}
+
+// ---- stats ----------------------------------------------------------------
+
+async function updateStats() {
+  if (!pc || pc.connectionState !== "connected") { $("stats").textContent = ""; return; }
+  const report = await pc.getStats();
+  let out = null, codec = "";
+  report.forEach((r) => { if (r.type === "outbound-rtp" && r.kind === "video") out = r; });
+  if (!out) return;
+  const c = out.codecId && report.get(out.codecId);
+  if (c) codec = c.mimeType.replace("video/", "");
+  let kbps = 0;
+  if (lastStats && out.timestamp > lastStats.timestamp) {
+    kbps = (8 * (out.bytesSent - lastStats.bytesSent)) / (out.timestamp - lastStats.timestamp);
+  }
+  lastStats = { bytesSent: out.bytesSent, timestamp: out.timestamp };
+  const parts = [];
+  if (out.frameWidth) parts.push(out.frameWidth + "×" + out.frameHeight);
+  if (out.framesPerSecond) parts.push(Math.round(out.framesPerSecond) + " fps");
+  if (kbps) parts.push(kbps >= 1000 ? (kbps / 1000).toFixed(1) + " Mbps" : Math.round(kbps) + " kbps");
+  if (codec) parts.push(codec);
+  const limit = out.qualityLimitationReason;
+  if (limit && limit !== "none") parts.push("limited by " + limit);
+  $("stats").textContent = parts.join(" · ");
+}
+
+// ---- screen ---------------------------------------------------------------
+
+async function keepAwake() {
+  if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+  } catch (e) {}
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !running) return;
+  keepAwake();
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track || track.readyState === "ended") switchCamera();
+  if (!pc || ["failed", "closed", "disconnected"].includes(pc.connectionState)) connect();
+});
+
+$("dimBtn").addEventListener("click", () => { $("dim").hidden = false; });
+$("dim").addEventListener("click", () => { $("dim").hidden = true; });
+
+// ---- start / stop ---------------------------------------------------------
+
+async function start() {
+  if (starting) return;
+  starting = true;
+  $("startBtn").disabled = true;
+  $("startBtn").textContent = "Starting…";
+  $("introErr").textContent = "";
+  try {
+    if (!window.isSecureContext || !navigator.mediaDevices) {
+      throw new Error("This page has to be opened with https:// for the camera to work.");
+    }
+    if (!key) {
+      throw new Error("This link is missing its key. Scan the QR code shown on the computer.");
+    }
+    await openCamera();
+    running = true;
+    $("quality").value = prefs.quality;
+    $("intro").hidden = true;
+    $("status").hidden = false;
+    $("controls").hidden = false;
+    keepAwake();
+    connect();
+    clearInterval(statsTimer);
+    statsTimer = setInterval(updateStats, 1000);
+  } catch (e) {
+    let msg = e.message || String(e);
+    if (e.name === "NotAllowedError") msg = "Camera access was refused. Allow the camera for this site in your browser settings, then try again.";
+    if (e.name === "NotReadableError") msg = "Another app is using the camera. Close it and try again.";
+    showIntro(msg);
+  } finally {
+    starting = false;
+  }
+}
+
+function stop() {
+  running = false;
+  clearTimeout(retryTimer);
+  clearInterval(statsTimer);
+  if (pc) { pc.close(); pc = null; sender = null; }
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  preview.srcObject = null;
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  $("dim").hidden = true;
+  lastStats = null;
+}
+
+$("startBtn").addEventListener("click", start);
+$("stopBtn").addEventListener("click", () => { stop(); showIntro(); });
+$("helpBtn").addEventListener("click", () => { $("help").hidden = !$("help").hidden; });
+window.addEventListener("pagehide", () => { if (pc) pc.close(); });
+
+if (!key) $("introErr").textContent = "Scan the QR code shown on the computer to open this page with its key.";
+</script>
+</body>
+</html>

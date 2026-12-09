@@ -1,0 +1,34 @@
+[Unit]
+Description=WispCam: phone as webcam and microphone
+Documentation=https://github.com/drzel/wispcam
+After=pipewire.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/wispcam --service
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+# Only its own config and runtime directories are writable.
+ConfigurationDirectory=wispcam
+ConfigurationDirectoryMode=0700
+RuntimeDirectory=wispcam
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# Unix sockets (PipeWire, usbmuxd, D-Bus for Bonjour), IP, and netlink (listing addresses).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=default.target

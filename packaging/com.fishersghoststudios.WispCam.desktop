@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=WispCam
+GenericName=Phone Webcam
+Comment=Use your phone as a webcam and microphone
+Exec=wispcam window
+Icon=com.fishersghoststudios.WispCam
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=webcam;camera;phone;iPhone;microphone;virtual camera;DroidCam;OBS;Zoom;Meet;
+StartupNotify=true
+StartupWMClass=com.fishersghoststudios.WispCam

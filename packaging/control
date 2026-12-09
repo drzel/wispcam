@@ -1,0 +1,20 @@
+Package: wispcam
+Version: @VERSION@
+Architecture: all
+Maintainer: drzel <drzel@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.13), python3-av, python3-numpy, python3-qrcode, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.5), v4l2loopback-dkms, v4l2loopback-utils, kmod, udev, avahi-utils, usbmuxd, pipewire-bin, pkexec | policykit-1
+Recommends: python3-aiortc, python3-aiohttp, python3-cryptography
+Section: video
+Priority: optional
+Homepage: https://github.com/drzel/wispcam
+Description: use your phone as a webcam and microphone
+ WispCam turns an iPhone running the WispCam app into a webcam and
+ microphone for Zoom, Meet, Teams, Discord, OBS and every other app, over
+ Wi-Fi or a USB cable. No watermark and no resolution limits.
+ .
+ Phones are paired by scanning a QR code once; after that every connection
+ is encrypted and authenticated with the pairing key (TLS with a pre-shared
+ key and ephemeral ECDH). WispCam runs in the background and connects by
+ itself whenever the app is open. Phones without the app can send video from
+ a web browser (optional, needs python3-aiortc).

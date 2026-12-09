@@ -1,0 +1,9 @@
+#!/bin/sh
+# WispCam launcher. "wispcam window" opens the WispCam window; anything else runs
+# WispCam itself (see wispcam --help). -E -s: ignore PYTHON* variables and
+# per-user Python packages, so only the system's libraries are loaded.
+if [ "${1-}" = window ]; then
+    shift
+    exec /usr/bin/python3 -E -s /usr/share/wispcam/wispcam_window.py "$@"
+fi
+exec /usr/bin/python3 -E -s /usr/share/wispcam/wispcam.py "$@"

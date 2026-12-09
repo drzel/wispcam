@@ -1,0 +1,8 @@
+# WispCam: give the WispCam webcam a /dev/v4l/by-path/ link as well.
+#
+# Debian's OBS Studio 30 (patch linux-v4l2-Save-device-by-id-or-path) crashes
+# with "free(): double free" when you add a Video Capture Device and
+# /dev/v4l/by-id/ exists but /dev/v4l/by-path/ doesn't, which is the case when
+# every camera on the computer is virtual. With this link the folder exists
+# whenever the WispCam webcam does.
+SUBSYSTEM=="video4linux", KERNEL=="video*", ATTR{name}=="WispCam", SYMLINK+="v4l/by-path/wispcam-video-index0"

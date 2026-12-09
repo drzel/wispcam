@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>WispCam</vendor>
+  <vendor_url>https://github.com/drzel/wispcam</vendor_url>
+  <action id="com.fishersghoststudios.WispCam.setup-webcam">
+    <description>Set up the WispCam webcam</description>
+    <message>Authentication is required to create the WispCam virtual webcam</message>
+    <icon_name>com.fishersghoststudios.WispCam</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/wispcam/setup-webcam</annotate>
+  </action>
+</policyconfig>

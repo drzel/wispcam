@@ -1,0 +1,54 @@
+#!/bin/sh
+# Creates the "WispCam" virtual webcam (a v4l2loopback device). Runs as root:
+# from the package when it's installed, and through pkexec when you press
+# Set Up Webcam in the WispCam window. It takes no arguments and trusts no
+# environment variables.
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+LABEL=WispCam
+
+if [ "$#" -ne 0 ]; then
+    echo "setup-webcam takes no arguments" >&2
+    exit 64
+fi
+if [ "$(id -u)" -ne 0 ]; then
+    echo "setup-webcam must run as root" >&2
+    exit 77
+fi
+
+have_device() {
+    for name in /sys/class/video4linux/video*/name; do
+        [ -r "$name" ] && [ "$(cat "$name")" = "$LABEL" ] && return 0
+    done
+    return 1
+}
+
+ready() {
+    udevadm settle --timeout=5 2>/dev/null || true
+    if have_device; then
+        echo "The WispCam webcam is ready."
+        exit 0
+    fi
+}
+
+ready
+
+if [ ! -d /sys/module/v4l2loopback ]; then
+    # Loads with WispCam's options (/usr/lib/modprobe.d/wispcam.conf).
+    if ! modprobe v4l2loopback; then
+        echo "The v4l2loopback driver isn't available for this kernel ($(uname -r))."
+        echo "Install the kernel headers so it can be built (sudo apt install linux-headers-$(uname -r)), then try again."
+        echo "With Secure Boot on, the driver also has to be signed: see /usr/share/doc/dkms."
+        exit 2
+    fi
+    ready
+fi
+
+# The driver was already loaded with other settings (by OBS, say): add a
+# WispCam device next to the ones it has.
+if v4l2loopback-ctl add --name "$LABEL" --exclusive-caps 1 >/dev/null; then
+    ready
+fi
+echo "Couldn't create the WispCam webcam device."
+exit 1
