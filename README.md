@@ -50,6 +50,7 @@ Pick the **WispCam** camera (and **WispCam Microphone**) in any app. In OBS add 
 
 ## Security
 
+- WispCam collects no data: no accounts, servers, analytics or tracking. See [PRIVACY.md](PRIVACY.md).
 - Pairing hands the phone a random 256-bit key, through the QR code only. Every connection is then TLS 1.2 with that key plus ephemeral ECDH (`ECDHE-PSK-CHACHA20-POLY1305`): the key never crosses the network, nothing that lacks it can connect in either direction, and nobody on the network can watch or alter the video and sound, then or later. See [PROTOCOL.md](PROTOCOL.md).
 - WispCam connects out to the phone; it doesn't listen on the network unless you switch on browser connections. The phone app listens only once it's paired with a computer.
 - Keys stay on the devices: `~/.config/wispcam` (readable only by you) on the computer, the Keychain (this device only, not backed up) on the phone.
